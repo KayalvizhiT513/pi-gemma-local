@@ -1,0 +1,11 @@
+.DS_Store
+.env*
+*.log
+*.jsonl
+*.stream.json
+.pi/
+models.json
+settings.json
+auth.json
+node_modules/
+gemma-backup-*/
