@@ -4,6 +4,8 @@ I use **Pi** in the terminal, **LM Studio** to run **Gemma 4 12B QAT**, and a sm
 
 I tested this setup on macOS with the managed Pi 1.12.0 installation and Node.js 24. The extension reads Pi's installed adapter and schema compiler directly. Other versions and installation layouts may need changes.
 
+Already using Pi and LM Studio? [Install the normalizer](#install-normalizer).
+
 ## 1. Download LM Studio and Gemma
 
 1. [Download LM Studio for macOS](https://lmstudio.ai/download), install it and open the app.
@@ -71,15 +73,26 @@ The extension preserves reasoning and prose, handles markers split across chunks
 
 The checks for quoted syntax, code blocks and ambiguous prose are conservative heuristics. They cannot establish that a command is safe. A schema-valid shell command can still change files or access the network. I start unfamiliar repositories with read-only tools and review changes before committing.
 
-## 4. Configure the provider and context budget
+<a id="install-normalizer"></a>
+## 4. Install the Gemma tool-call normalizer
 
-Download or clone this repository and open its directory in Terminal. Close active Pi sessions and review [setup.mjs](setup.mjs) and the [extension](gemma-tool-normalizer.ts) before installation.
+The normalizer is a Pi extension. Pi loads it from `~/.pi/agent/extensions/gemma-tool-normalizer.ts` at startup. It registers a separate provider called **`gemma-local`**. Selecting `lmstudio` directly bypasses the normalizer.
+
+Close active Pi sessions. In Terminal, download the extension and installer once.
+
+```bash
+git clone https://github.com/KayalvizhiT513/pi-gemma-local.git
+cd pi-gemma-local
+```
+
+If you already downloaded the ZIP, open the extracted folder in Terminal instead. Review [setup.mjs](setup.mjs) and [gemma-tool-normalizer.ts](gemma-tool-normalizer.ts), then choose **one** installation method.
+
+### Option A · Install the extension and configure Pi (recommended)
 
 **Use the context available to one request.** Search LM Studio's model-load log for `n_ctx_slot`. My log showed `n_slots = 4, n_ctx_slot = 31488`. My original Pi configuration used 32,768. The following preset aligns Pi with the measured 31,488 tokens. Your value may differ.
 
 ```bash
 node setup.mjs 31488
-pi --list-models gemma-local
 ```
 
 If your log shows 32,768 per slot, run `node setup.mjs 32768` instead. Rerun setup after changing the server capacity. The supplied preset accepts capacities of at least 16,384 tokens.
@@ -97,7 +110,29 @@ The script backs up existing files under `~/.pi/agent/gemma-backup-<timestamp>/`
 
 For this preset, automatic compaction can start after 23,296 estimated tokens when enabled. The reserve controls when Pi tries to summarize. It doesn't guarantee a particular response length. I reduced recent history because retaining 20,000 tokens left Pi with nothing eligible to summarize in one tool-heavy session.
 
+### Option B · Add only the extension to an existing Pi setup
+
+Use this method if you already have a managed Pi installation and `~/.pi/agent/models.json` defines `providers.lmstudio` with the OpenAI completions API and model ID `google/gemma-4-12b-qat`. This leaves your provider and compaction settings unchanged.
+
+Run these commands from the downloaded repository. The copy command asks before replacing an existing extension.
+
+```bash
+mkdir -p "$HOME/.pi/agent/extensions"
+cp -i gemma-tool-normalizer.ts "$HOME/.pi/agent/extensions/gemma-tool-normalizer.ts"
+```
+
 ## 5. Verify the installation
+
+After either method, start a fresh Pi process to check that the installed file matches the downloaded copy and the provider is registered.
+
+```bash
+cmp gemma-tool-normalizer.ts "$HOME/.pi/agent/extensions/gemma-tool-normalizer.ts" && echo "Extension file verified"
+pi --list-models gemma-local
+```
+
+Look for `gemma-local` and `google/gemma-4-12b-qat` on the same row. You can now use this provider from any project directory. Pi loads the extension automatically, so there is no separate process to start.
+
+### Optional regression tests
 
 The included tests use synthetic responses, temporary files and a harmless shell command. They exercise read, grep, find, ls, bash, edit and write. PowerShell receives schema checks only. The lifecycle test checks that two malformed responses result in one retry and zero tool executions.
 
